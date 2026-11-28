@@ -16,7 +16,7 @@ import { useRouter } from "next/router";
 import { useUser } from "@/lib/AuthContext";
 
 const Header = () => {
-  const { user, logout, handlegooglesignin } = useUser();
+  const { user, logout, handlegooglesignin, changeTheme } = useUser();
   // const user: any = {
   //   id: "1",
   //   name: "John Doe",
@@ -125,6 +125,11 @@ const Header = () => {
                   <Link href="/watch-later">Watch later</Link>
                 </DropdownMenuItem>
                 <DropdownMenuSeparator />
+                <DropdownMenuItem
+  onClick={() => changeTheme(user.theme === "dark" ? "light" : "dark")}
+>
+  {user.theme === "dark" ? "Switch to light theme" : "Switch to dark theme"}
+</DropdownMenuItem>
                 <DropdownMenuItem onClick={logout}>Sign out</DropdownMenuItem>
               </DropdownMenuContent>
             </DropdownMenu>

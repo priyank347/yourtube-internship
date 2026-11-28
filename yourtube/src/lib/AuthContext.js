@@ -17,6 +17,9 @@ export const UserProvider = ({ children }) => {
   const logout = async () => {
     setUser(null);
     localStorage.removeItem("user");
+    if (typeof document !== "undefined") {
+      document.documentElement.classList.remove("dark");
+    }
     try {
       await signOut(auth);
     } catch (error) {
@@ -31,6 +34,7 @@ export const UserProvider = ({ children }) => {
         email: firebaseuser.email,
         name: firebaseuser.displayName,
         image: firebaseuser.photoURL || "https://github.com/shadcn.png",
+        record: true,
       };
       const response = await axiosInstance.post("/user/login", payload);
       login(response.data.result);
@@ -38,6 +42,22 @@ export const UserProvider = ({ children }) => {
       console.error(error);
     }
   };
+  const changeTheme = async (theme) => {
+    if (!user) return;
+    try {
+      const res = await axiosInstance.patch(`/user/theme/${user._id}`, { theme });
+      login(res.data);
+    } catch (e) {
+      console.error(e);
+    }
+  };
+
+  // theme apply karna
+  useEffect(() => {
+    if (typeof document === "undefined") return;
+    document.documentElement.classList.toggle("dark", user?.theme === "dark");
+  }, [user?.theme]);
+
   useEffect(() => {
     const unsubcribe = onAuthStateChanged(auth, async (firebaseuser) => {
       if (firebaseuser) {
@@ -59,7 +79,9 @@ export const UserProvider = ({ children }) => {
   }, []);
 
   return (
-    <UserContext.Provider value={{ user, login, logout, handlegooglesignin }}>
+    <UserContext.Provider
+      value={{ user, login, logout, handlegooglesignin, changeTheme }}
+    >
       {children}
     </UserContext.Provider>
   );

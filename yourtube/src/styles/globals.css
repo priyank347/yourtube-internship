@@ -78,13 +78,6 @@
   --radius-xl: calc(var(--radius) + 4px);
 }
 
-@media (prefers-color-scheme: dark) {
-  :root {
-    --background: #0a0a0a;
-    --foreground: #ededed;
-  }
-}
-
 body {
   background: var(--background);
   color: var(--foreground);
@@ -133,3 +126,13 @@ body {
     @apply bg-background text-foreground;
   }
 }
+
+/* Dark theme overrides for existing hardcoded light classes */
+html.dark .bg-white { background-color: #0a0a0a !important; }
+html.dark .bg-gray-50,
+html.dark .bg-gray-100 { background-color: #1f1f1f !important; }
+html.dark .text-gray-500,
+html.dark .text-gray-600,
+html.dark .text-gray-700 { color: #a3a3a3 !important; }
+html.dark .text-black { color: #fff !important; }
+html.dark select { background-color: #1f1f1f; color: #fff; }
