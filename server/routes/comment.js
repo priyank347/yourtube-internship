@@ -1,7 +1,7 @@
 import express from "express";
 import {
   deletecomment, getallcomment, postcomment, editcomment,
-  likecomment, dislikecomment, getcaptcha,
+  likecomment, dislikecomment, getcaptcha, translatecomment,
 } from "../controllers/comment.js";
 import {
   reportcomment, getreports, resolvereport, getmodlogs,
@@ -18,6 +18,7 @@ routes.get("/:videoid", getallcomment);
 routes.post("/postcomment", postcomment);
 routes.delete("/deletecomment/:id", deletecomment);
 routes.post("/editcomment/:id", editcomment);
+routes.post("/translate/:id", translatecomment);
 routes.post("/like/:id", likecomment);
 routes.post("/dislike/:id", dislikecomment);
 export default routes;

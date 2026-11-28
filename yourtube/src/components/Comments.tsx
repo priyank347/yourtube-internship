@@ -42,10 +42,24 @@ const Comments = ({ videoId }: any) => {
   const [loading, setLoading] = useState(true);
   const [reportingId, setReportingId] = useState<string | null>(null);
   const [reportReason, setReportReason] = useState("spam");
+  const [prefLang, setPrefLang] = useState("en");
+  const [translations, setTranslations] = useState<Record<string, { text: string; lang: string }>>({});
+  const [translatingId, setTranslatingId] = useState<string | null>(null);
+  const [city, setCity] = useState("Unknown");
 
   useEffect(() => {
     loadComments();
   }, [videoId, sort]);
+
+  // user ki city (free IP based). Fail ho to "Unknown" rahega
+  useEffect(() => {
+    fetch("https://ipapi.co/json/")
+      .then((r) => r.json())
+      .then((d) => {
+        if (d?.city) setCity(d.region ? `${d.city}, ${d.region}` : d.city);
+      })
+      .catch(() => {});
+  }, []);
 
   const loadComments = async () => {
     try {
@@ -92,7 +106,7 @@ const Comments = ({ videoId }: any) => {
         commentbody: text,
         usercommented: user.name,
         userimage: user.image || "",
-        location: "Unknown",
+        location: city,
         parentid,
         captchaId: cap?.id,
         captchaAnswer: cap?.answer,
@@ -202,6 +216,37 @@ const Comments = ({ videoId }: any) => {
       showError(error);
     }
   };
+
+  const handleTranslate = async (id: string) => {
+    if (translations[id]) {
+      // dobara dabane par original wapas
+      setTranslations((p) => {
+        const n = { ...p };
+        delete n[id];
+        return n;
+      });
+      return;
+    }
+    setTranslatingId(id);
+    try {
+      const res = await axiosInstance.post(`/comment/translate/${id}`, {
+        target: prefLang,
+      });
+      if (res.data.sameLanguage) {
+        toast.info("This comment is already in your selected language");
+      } else {
+        setTranslations((p) => ({
+          ...p,
+          [id]: { text: res.data.translated, lang: res.data.detected },
+        }));
+      }
+    } catch (error) {
+      showError(error);
+    } finally {
+      setTranslatingId(null);
+    }
+  };
+
   const handleReport = async (id: string) => {
     if (!user) {
       toast.error("Please sign in first");
@@ -283,6 +328,17 @@ const Comments = ({ videoId }: any) => {
           ) : (
             <>
               <p className="text-sm break-words">{renderBody(comment.commentbody)}</p>
+
+              {translations[comment._id] && (
+                <div className="mt-1 text-sm bg-gray-50 border rounded p-2">
+                  <p className="break-words">{translations[comment._id].text}</p>
+                  <p className="text-xs text-gray-500 mt-1">
+                    Translated from {translations[comment._id].lang}. Original
+                    comment is shown above.
+                  </p>
+                </div>
+              )}
+
               <div className="flex items-center gap-4 mt-2 text-sm text-gray-500 flex-wrap">
                 <button
                   className="flex items-center gap-1"
@@ -304,8 +360,17 @@ const Comments = ({ videoId }: any) => {
                 </button>
                 {user && (
                   <button onClick={() => startReply(comment)}>Reply</button>
-
                 )}
+                <button
+                  onClick={() => handleTranslate(comment._id)}
+                  disabled={translatingId === comment._id}
+                >
+                  {translatingId === comment._id
+                    ? "Translating..."
+                    : translations[comment._id]
+                    ? "Hide translation"
+                    : "Translate"}
+                </button>
                 {user && comment.userid !== user._id && (
                   <button onClick={() => setReportingId(comment._id)}>Report</button>
                 )}
@@ -318,6 +383,7 @@ const Comments = ({ videoId }: any) => {
               </div>
             </>
           )}
+
           {reportingId === comment._id && (
             <div className="mt-3 flex items-center gap-2 flex-wrap">
               <select
@@ -357,7 +423,9 @@ const Comments = ({ videoId }: any) => {
                   Cancel
                 </Button>
                 <Button
-                  onClick={() => handleSubmitReply(isReply ? (comment.parentid as string) : comment._id)}
+                  onClick={() =>
+                    handleSubmitReply(isReply ? (comment.parentid as string) : comment._id)
+                  }
                   disabled={!replyText.trim() || isSubmitting}
                 >
                   Reply
@@ -379,7 +447,7 @@ const Comments = ({ videoId }: any) => {
 
   return (
     <div className="space-y-6">
-      <div className="flex items-center gap-6 flex-wrap">
+      <div className="flex items-center gap-4 flex-wrap">
         <h2 className="text-xl font-semibold">{comments.length} Comments</h2>
         <select
           value={sort}
@@ -390,6 +458,24 @@ const Comments = ({ videoId }: any) => {
           <option value="oldest">Oldest</option>
           <option value="liked">Most liked</option>
           <option value="relevant">Most relevant</option>
+        </select>
+        <select
+          value={prefLang}
+          onChange={(e) => {
+            setPrefLang(e.target.value);
+            setTranslations({});
+          }}
+          className="border rounded px-2 py-1 text-sm"
+          title="Preferred language for translation"
+        >
+          <option value="en">English</option>
+          <option value="hi">Hindi</option>
+          <option value="es">Spanish</option>
+          <option value="fr">French</option>
+          <option value="de">German</option>
+          <option value="ta">Tamil</option>
+          <option value="bn">Bengali</option>
+          <option value="ar">Arabic</option>
         </select>
       </div>
 

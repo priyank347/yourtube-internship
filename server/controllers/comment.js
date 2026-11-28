@@ -264,7 +264,7 @@ export const dislikecomment = async (req, res) => {
   const { id: _id } = req.params;
   const { userid } = req.body;
   if (!mongoose.Types.ObjectId.isValid(_id) || !mongoose.Types.ObjectId.isValid(userid)) {
-    return res.status(400).json({ message: "Invalid id" }); 
+    return res.status(400).json({ message: "Invalid id" });
 
   }
   try {
@@ -283,5 +283,44 @@ export const dislikecomment = async (req, res) => {
   } catch (error) {
     console.error(" error:", error);
     return res.status(500).json({ message: "Something went wrong" });
+  }
+};
+export const translatecomment = async (req, res) => {
+  const { id: _id } = req.params;
+  const { target } = req.body;
+  if (!mongoose.Types.ObjectId.isValid(_id)) {
+    return res.status(400).json({ message: "Invalid id" });
+  }
+  if (!target || !/^[a-zA-Z-]{2,7}$/.test(target)) {
+    return res.status(400).json({ message: "Invalid target language" });
+  }
+  try {
+    const found = await comment.findById(_id);
+    if (!found || found.isdeleted) {
+      return res.status(404).json({ message: "Comment not found" });
+    }
+    const ctrl = new AbortController();
+    const timer = setTimeout(() => ctrl.abort(), 6000);
+    const url = `https://translate.googleapis.com/translate_a/single?client=gtx&sl=auto&tl=${target}&dt=t&q=${encodeURIComponent(found.commentbody)}`;
+    const r = await fetch(url, { signal: ctrl.signal });
+    clearTimeout(timer);
+    if (!r.ok) throw new Error("Translation service error");
+    const data = await r.json();
+    const translated = data[0].map((s) => s[0]).join("");
+    const detected = data[2] || "unknown";
+    if (found.language !== detected) {
+      await comment.findByIdAndUpdate(_id, { $set: { language: detected } });
+    }
+    // original comment database me waisa hi rehta hai
+    return res.status(200).json({
+      translated,
+      detected,
+      sameLanguage: detected === target.split("-")[0],
+    });
+  } catch (error) {
+    console.error("translate error:", error.message);
+    return res.status(502).json({
+      message: "Translation is unavailable right now. The original comment is shown.",
+    });
   }
 };
