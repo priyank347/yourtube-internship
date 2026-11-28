@@ -14,6 +14,21 @@ const commentschema = mongoose.Schema(
     commentbody: { type: String },
     usercommented: { type: String },
     commentedon: { type: Date, default: Date.now },
+
+    // ---- naye fields ----
+    userimage: { type: String, default: "" },
+    location: { type: String, default: "Unknown" },
+    edited: { type: Boolean, default: false },
+    editedon: { type: Date, default: null },
+    parentid: {
+      type: mongoose.Schema.Types.ObjectId,
+      ref: "comment",
+      default: null,
+    },
+    likes: [{ type: mongoose.Schema.Types.ObjectId, ref: "user" }],
+    dislikes: [{ type: mongoose.Schema.Types.ObjectId, ref: "user" }],
+    language: { type: String, default: "unknown" },
+    isdeleted: { type: Boolean, default: false },
   },
   {
     timestamps: true,
