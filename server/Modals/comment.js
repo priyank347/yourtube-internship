@@ -29,6 +29,7 @@ const commentschema = mongoose.Schema(
     dislikes: [{ type: mongoose.Schema.Types.ObjectId, ref: "user" }],
     language: { type: String, default: "unknown" },
     isdeleted: { type: Boolean, default: false },
+        mentions: [{ type: String }],
   },
   {
     timestamps: true,

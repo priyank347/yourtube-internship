@@ -1,5 +1,20 @@
 import comment from "../Modals/comment.js";
 import mongoose from "mongoose";
+import crypto from "crypto";
+import { checkContent, extractMentions } from "../utils/moderation.js";
+
+const recentPosts = new Map(); // userid -> post attempts ke timestamps
+const captchas = new Map();    // id -> { answer, exp }
+
+const makeCaptcha = () => {
+  const a = Math.floor(Math.random() * 9) + 1;
+  const b = Math.floor(Math.random() * 9) + 1;
+  const id = crypto.randomUUID();
+  captchas.set(id, { answer: String(a + b), exp: Date.now() + 5 * 60 * 1000 });
+  return { id, question: `${a} + ${b} = ?` };
+};
+
+export const getcaptcha = (req, res) => res.status(200).json(makeCaptcha());
 
 // 15 minute (milliseconds me)
 const EDIT_DELETE_LIMIT = 15 * 60 * 1000;
@@ -8,27 +23,75 @@ const MAX_LENGTH = 500;
 export const postcomment = async (req, res) => {
   const {
     userid, videoid, commentbody, usercommented,
-    userimage, location, parentid,
+    userimage, location, parentid, captchaId, captchaAnswer,
   } = req.body;
 
   if (!commentbody || !commentbody.trim()) {
     return res.status(400).json({ message: "Comment cannot be empty" });
   }
   if (commentbody.length > MAX_LENGTH) {
-    return res
-      .status(400)
-      .json({ message: `Comment max ${MAX_LENGTH} characters ka ho sakta hai` });
+    return res.status(400).json({ message: `Comment max ${MAX_LENGTH} characters ka ho sakta hai` });
+  }
+  if (!mongoose.Types.ObjectId.isValid(userid) || !mongoose.Types.ObjectId.isValid(videoid)) {
+    return res.status(400).json({ message: "Invalid user or video" });
+  }
+  const body = commentbody.trim();
+
+  // 1. content moderation
+  const bad = checkContent(body);
+  if (bad) return res.status(400).json({ message: bad });
+
+  // 2. rate limit (60 sec me) + CAPTCHA
+  const now = Date.now();
+  const key = String(userid);
+  const list = (recentPosts.get(key) || []).filter((t) => now - t < 60000);
+  list.push(now);
+  recentPosts.set(key, list);
+  if (list.length > 6) {
+    return res.status(429).json({ message: "Too many comments. Please wait a minute." });
+  }
+  if (list.length > 3) {
+    const c = captchas.get(captchaId);
+    if (!c || c.exp < now || c.answer !== String(captchaAnswer).trim()) {
+      return res.status(428).json({
+        message: "Please solve the CAPTCHA to continue",
+        captchaRequired: true,
+        captcha: makeCaptcha(),
+      });
+    }
+    captchas.delete(captchaId);
   }
 
   try {
-    const newcomment = new comment({
+    // 3. duplicate check (10 min)
+    const dup = await comment.findOne({
       userid,
       videoid,
-      commentbody: commentbody.trim(),
-      usercommented,
-      userimage,
-      location,
-      parentid: parentid || null,
+      commentbody: { $regex: `^${body.replace(/[.*+?^${}()|[\]\\]/g, "\\$&")}$`, $options: "i" },
+      createdAt: { $gt: new Date(now - 10 * 60 * 1000) },
+    });
+    if (dup) {
+      return res.status(409).json({ message: "Duplicate comment detected" });
+    }
+
+    // 4. reply validation (reply ka reply bhi top comment ke neeche jayega)
+    let finalParent = null;
+    if (parentid) {
+      if (!mongoose.Types.ObjectId.isValid(parentid)) {
+        return res.status(400).json({ message: "Invalid parent comment" });
+      }
+      const parent = await comment.findById(parentid);
+      if (!parent || String(parent.videoid) !== String(videoid)) {
+        return res.status(404).json({ message: "Parent comment not found" });
+      }
+      finalParent = parent.parentid || parent._id;
+    }
+
+    const newcomment = new comment({
+      userid, videoid, commentbody: body, usercommented,
+      userimage, location,
+      parentid: finalParent,
+      mentions: extractMentions(body),
     });
     await newcomment.save();
     return res.status(200).json({ comment: true });
