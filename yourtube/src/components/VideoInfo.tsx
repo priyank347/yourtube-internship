@@ -53,30 +53,41 @@ const VideoInfo = ({ video }: any) => {
     handleviews();
   }, [user]);
 
-  const handleLike = async () => {
-    if (!user || likeBusy) return;
-    setLikeBusy(true);
-    try {
-      const res = await axiosInstance.post(`/like/${video._id}`, {
-        userId: user?._id,
-      });
-      if (res.data.liked) {
-        setlikes((prev: any) => prev + 1);
-        setIsLiked(true);
-        if (isDisliked) {
-          setDislikes((prev: any) => prev - 1);
-          setIsDisliked(false);
-        }
-      } else {
-        setlikes((prev: any) => Math.max(0, prev - 1));
-        setIsLiked(false);
-      }
-    } catch (error) {
-      console.log(error);
-    } finally {
-      setLikeBusy(false);
-    }
-  };
+ const handleLike = async () => {
+  if (!user || likeBusy) return;
+  setLikeBusy(true);
+  try {
+    const res = await axiosInstance.post(`/like/${video._id}`, {
+      userId: user?._id,
+    });
+    setlikes(res.data.likes);
+    setDislikes(res.data.dislikes);
+    setIsLiked(res.data.liked);
+    if (res.data.liked) setIsDisliked(false);
+  } catch (error) {
+    console.log(error);
+  } finally {
+    setLikeBusy(false);
+  }
+};
+
+const handleDislike = async () => {
+  if (!user || likeBusy) return;
+  setLikeBusy(true);
+  try {
+    const res = await axiosInstance.post(`/like/dislike/${video._id}`, {
+      userId: user?._id,
+    });
+    setlikes(res.data.likes);
+    setDislikes(res.data.dislikes);
+    setIsDisliked(res.data.disliked);
+    if (res.data.disliked) setIsLiked(false);
+  } catch (error) {
+    console.log(error);
+  } finally {
+    setLikeBusy(false);
+  }
+};
 
   const handleWatchLater = async () => {
     try {
@@ -92,29 +103,7 @@ const VideoInfo = ({ video }: any) => {
       console.log(error);
     }
   };
-  const handleDislike = async () => {
-    if (!user) return;
-    try {
-      const res = await axiosInstance.post(`/like/${video._id}`, {
-        userId: user?._id,
-      });
-      if (!res.data.liked) {
-        if (isDisliked) {
-          setDislikes((prev: any) => prev - 1);
-          setIsDisliked(false);
-        } else {
-          setDislikes((prev: any) => prev + 1);
-          setIsDisliked(true);
-          if (isLiked) {
-            setlikes((prev: any) => prev - 1);
-            setIsLiked(false);
-          }
-        }
-      }
-    } catch (error) {
-      console.log(error);
-    }
-  };
+ 
   return (
     <div className="space-y-4">
       <h1 className="text-xl font-semibold">{video.videotitle}</h1>
