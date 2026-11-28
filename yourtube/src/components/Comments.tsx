@@ -40,6 +40,8 @@ const Comments = ({ videoId }: any) => {
   const [pending, setPending] = useState<{ text: string; parentid: string | null } | null>(null);
   const { user } = useUser();
   const [loading, setLoading] = useState(true);
+  const [reportingId, setReportingId] = useState<string | null>(null);
+  const [reportReason, setReportReason] = useState("spam");
 
   useEffect(() => {
     loadComments();
@@ -200,6 +202,23 @@ const Comments = ({ videoId }: any) => {
       showError(error);
     }
   };
+  const handleReport = async (id: string) => {
+    if (!user) {
+      toast.error("Please sign in first");
+      return;
+    }
+    try {
+      await axiosInstance.post(`/comment/report/${id}`, {
+        userid: user._id,
+        reason: reportReason,
+      });
+      toast.success("Thanks. The comment was sent for admin review.");
+      setReportingId(null);
+      setReportReason("spam");
+    } catch (error) {
+      showError(error);
+    }
+  };
 
   const topLevel = comments.filter((c) => !c.parentid);
   const repliesOf = (id: string) =>
@@ -285,6 +304,10 @@ const Comments = ({ videoId }: any) => {
                 </button>
                 {user && (
                   <button onClick={() => startReply(comment)}>Reply</button>
+
+                )}
+                {user && comment.userid !== user._id && (
+                  <button onClick={() => setReportingId(comment._id)}>Report</button>
                 )}
                 {comment.userid === user?._id && (
                   <>
@@ -294,6 +317,25 @@ const Comments = ({ videoId }: any) => {
                 )}
               </div>
             </>
+          )}
+          {reportingId === comment._id && (
+            <div className="mt-3 flex items-center gap-2 flex-wrap">
+              <select
+                value={reportReason}
+                onChange={(e) => setReportReason(e.target.value)}
+                className="border rounded px-2 py-1 text-sm"
+              >
+                <option value="spam">Spam</option>
+                <option value="harassment">Harassment</option>
+                <option value="offensive">Offensive content</option>
+              </select>
+              <Button size="sm" onClick={() => handleReport(comment._id)}>
+                Submit report
+              </Button>
+              <Button size="sm" variant="ghost" onClick={() => setReportingId(null)}>
+                Cancel
+              </Button>
+            </div>
           )}
 
           {/* reply box */}
