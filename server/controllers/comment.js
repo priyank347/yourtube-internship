@@ -143,7 +143,7 @@ export const deletecomment = async (req, res) => {
   }
   try {
     const found = await comment.findById(_id);
-    if (!found) {
+    if (!found || found.isdeleted) {
       return res.status(404).json({ message: "Comment not found" });
     }
     if (String(found.userid) !== String(userid)) {
@@ -152,7 +152,32 @@ export const deletecomment = async (req, res) => {
     if (Date.now() - new Date(found.createdAt).getTime() > EDIT_DELETE_LIMIT) {
       return res.status(403).json({ message: "Delete time limit (15 min) is over" });
     }
+
+    const replies = await comment.countDocuments({ parentid: _id });
+    if (replies > 0) {
+      // replies bachi hain: soft delete, thread nahi tootega
+      await comment.findByIdAndUpdate(_id, {
+        $set: {
+          isdeleted: true,
+          commentbody: "[This comment was deleted]",
+          usercommented: "[deleted]",
+          userimage: "",
+          likes: [],
+          dislikes: [],
+        },
+      });
+      return res.status(200).json({ comment: true, softDeleted: true });
+    }
+
     await comment.findByIdAndDelete(_id);
+    // agar parent pehle soft-deleted tha aur ab koi reply nahi bachi, to use bhi hata do
+    if (found.parentid) {
+      const p = await comment.findById(found.parentid);
+      if (p && p.isdeleted) {
+        const left = await comment.countDocuments({ parentid: p._id });
+        if (left === 0) await comment.findByIdAndDelete(p._id);
+      }
+    }
     return res.status(200).json({ comment: true });
   } catch (error) {
     console.error(" error:", error);
@@ -162,16 +187,20 @@ export const deletecomment = async (req, res) => {
 
 export const editcomment = async (req, res) => {
   const { id: _id } = req.params;
-  const { commentbody, userid } = req.body;
+  const { commentbody, userid, version } = req.body;
   if (!mongoose.Types.ObjectId.isValid(_id)) {
     return res.status(404).send("comment unavailable");
   }
   if (!commentbody || !commentbody.trim() || commentbody.length > MAX_LENGTH) {
     return res.status(400).json({ message: "Invalid comment text" });
   }
+  const body = commentbody.trim();
+  const bad = checkContent(body);
+  if (bad) return res.status(400).json({ message: bad });
+
   try {
     const found = await comment.findById(_id);
-    if (!found) {
+    if (!found || found.isdeleted) {
       return res.status(404).json({ message: "Comment not found" });
     }
     if (String(found.userid) !== String(userid)) {
@@ -180,11 +209,26 @@ export const editcomment = async (req, res) => {
     if (Date.now() - new Date(found.createdAt).getTime() > EDIT_DELETE_LIMIT) {
       return res.status(403).json({ message: "Edit time limit (15 min) is over" });
     }
-    const updated = await comment.findByIdAndUpdate(
-      _id,
-      { $set: { commentbody: commentbody.trim(), edited: true, editedon: new Date() } },
+    const current = found.editversion || 0;
+    if (version !== undefined && Number(version) !== current) {
+      return res.status(409).json({
+        message: "This comment was changed elsewhere. Please refresh and try again.",
+      });
+    }
+    // atomic update: sirf tab chalega jab beech me kisi ne comment na badla ho
+    const updated = await comment.findOneAndUpdate(
+      { _id, editversion: current === 0 ? { $in: [0, null] } : current },
+      {
+        $set: { commentbody: body, edited: true, editedon: new Date() },
+        $inc: { editversion: 1 },
+      },
       { new: true }
     );
+    if (!updated) {
+      return res.status(409).json({
+        message: "This comment was changed elsewhere. Please refresh and try again.",
+      });
+    }
     return res.status(200).json(updated);
   } catch (error) {
     console.error(" error:", error);
