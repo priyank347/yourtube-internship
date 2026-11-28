@@ -2,6 +2,7 @@ import React, { useEffect, useState } from "react";
 import { Avatar, AvatarFallback, AvatarImage } from "./ui/avatar";
 import { Textarea } from "./ui/textarea";
 import { Button } from "./ui/button";
+import { Input } from "./ui/input";
 import { formatDistanceToNow } from "date-fns";
 import { ThumbsUp, ThumbsDown } from "lucide-react";
 import { toast } from "sonner";
@@ -20,6 +21,9 @@ interface Comment {
   edited?: boolean;
   likes?: string[];
   dislikes?: string[];
+  parentid?: string | null;
+  isdeleted?: boolean;
+  editversion?: number;
 }
 
 const Comments = ({ videoId }: any) => {
@@ -29,6 +33,11 @@ const Comments = ({ videoId }: any) => {
   const [editingCommentId, setEditingCommentId] = useState<string | null>(null);
   const [editText, setEditText] = useState("");
   const [sort, setSort] = useState("newest");
+  const [replyingTo, setReplyingTo] = useState<string | null>(null);
+  const [replyText, setReplyText] = useState("");
+  const [captcha, setCaptcha] = useState<{ id: string; question: string } | null>(null);
+  const [captchaAnswer, setCaptchaAnswer] = useState("");
+  const [pending, setPending] = useState<{ text: string; parentid: string | null } | null>(null);
   const { user } = useUser();
   const [loading, setLoading] = useState(true);
 
@@ -47,7 +56,6 @@ const Comments = ({ videoId }: any) => {
     }
   };
 
-  // backend ka error message nikalne ke liye
   const showError = (error: any) => {
     toast.error(error?.response?.data?.message || "Something went wrong");
   };
@@ -56,25 +64,94 @@ const Comments = ({ videoId }: any) => {
     return <div>Loading comments...</div>;
   }
 
-  const handleSubmitComment = async () => {
-    if (!user || !newComment.trim()) return;
-    setIsSubmitting(true);
+  // @mention ko highlight karna
+  const renderBody = (text: string) =>
+    text.split(/(@[\w.]+)/g).map((part, i) =>
+      part.startsWith("@") && part.length > 1 ? (
+        <span key={i} className="text-blue-600 font-medium">
+          {part}
+        </span>
+      ) : (
+        <React.Fragment key={i}>{part}</React.Fragment>
+      )
+    );
+
+  // comment ya reply post karna (CAPTCHA support ke saath)
+  const postComment = async (
+    text: string,
+    parentid: string | null,
+    cap?: { id: string; answer: string }
+  ) => {
+    if (!user) return false;
     try {
       await axiosInstance.post("/comment/postcomment", {
         videoid: videoId,
         userid: user._id,
-        commentbody: newComment,
+        commentbody: text,
         usercommented: user.name,
         userimage: user.image || "",
         location: "Unknown",
+        parentid,
+        captchaId: cap?.id,
+        captchaAnswer: cap?.answer,
       });
-      setNewComment("");
-      await loadComments(); // asli data (asli _id ke saath) dobara laao
-    } catch (error) {
-      showError(error);
-    } finally {
-      setIsSubmitting(false);
+      setCaptcha(null);
+      setPending(null);
+      setCaptchaAnswer("");
+      await loadComments();
+      return true;
+    } catch (error: any) {
+      if (error?.response?.status === 428) {
+        setCaptcha(error.response.data.captcha);
+        setPending({ text, parentid });
+        setCaptchaAnswer("");
+        toast.error("Please solve the CAPTCHA to continue");
+      } else {
+        showError(error);
+      }
+      return false;
     }
+  };
+
+  const handleSubmitComment = async () => {
+    if (!newComment.trim()) return;
+    setIsSubmitting(true);
+    const ok = await postComment(newComment, null);
+    if (ok) setNewComment("");
+    setIsSubmitting(false);
+  };
+
+  const handleSubmitReply = async (parentId: string) => {
+    if (!replyText.trim()) return;
+    setIsSubmitting(true);
+    const ok = await postComment(replyText, parentId);
+    if (ok) {
+      setReplyingTo(null);
+      setReplyText("");
+    }
+    setIsSubmitting(false);
+  };
+
+  const handleCaptchaSubmit = async () => {
+    if (!captcha || !pending || !captchaAnswer.trim()) return;
+    const p = pending;
+    const ok = await postComment(p.text, p.parentid, {
+      id: captcha.id,
+      answer: captchaAnswer.trim(),
+    });
+    if (ok) {
+      if (p.parentid) {
+        setReplyingTo(null);
+        setReplyText("");
+      } else {
+        setNewComment("");
+      }
+    }
+  };
+
+  const startReply = (c: Comment) => {
+    setReplyingTo(c._id);
+    setReplyText(`@${(c.usercommented || "").replace(/\s+/g, "")} `);
   };
 
   const handleEdit = (comment: Comment) => {
@@ -82,25 +159,26 @@ const Comments = ({ videoId }: any) => {
     setEditText(comment.commentbody);
   };
 
-  const handleUpdateComment = async () => {
+  const handleUpdateComment = async (comment: Comment) => {
     if (!editText.trim() || !user) return;
     try {
-      await axiosInstance.post(`/comment/editcomment/${editingCommentId}`, {
+      await axiosInstance.post(`/comment/editcomment/${comment._id}`, {
         commentbody: editText,
         userid: user._id,
+        version: comment.editversion || 0,
       });
       setEditingCommentId(null);
       setEditText("");
       await loadComments();
     } catch (error) {
       showError(error);
+      await loadComments(); // conflict hone par latest data le aao
     }
   };
 
   const handleDelete = async (id: string) => {
     if (!user) return;
     try {
-      // axios.delete me body "data" ke andar jaati hai
       await axiosInstance.delete(`/comment/deletecomment/${id}`, {
         data: { userid: user._id },
       });
@@ -123,9 +201,143 @@ const Comments = ({ videoId }: any) => {
     }
   };
 
+  const topLevel = comments.filter((c) => !c.parentid);
+  const repliesOf = (id: string) =>
+    comments
+      .filter((c) => c.parentid === id)
+      .sort(
+        (a, b) =>
+          new Date(a.commentedon).getTime() - new Date(b.commentedon).getTime()
+      );
+
+  const renderComment = (comment: Comment, isReply: boolean) => {
+    const likes = comment.likes || [];
+    const dislikes = comment.dislikes || [];
+    const iLiked = !!user && likes.includes(user._id);
+    const iDisliked = !!user && dislikes.includes(user._id);
+    return (
+      <div key={comment._id} className="flex gap-3 sm:gap-4">
+        <Avatar className={isReply ? "w-8 h-8" : "w-10 h-10"}>
+          <AvatarImage src={comment.userimage || ""} />
+          <AvatarFallback>{comment.usercommented?.[0]}</AvatarFallback>
+        </Avatar>
+        <div className="flex-1 min-w-0">
+          <div className="flex items-center gap-2 mb-1 flex-wrap">
+            <span className="font-medium text-sm">{comment.usercommented}</span>
+            <span className="text-xs text-gray-600">
+              {formatDistanceToNow(new Date(comment.commentedon))} ago
+            </span>
+            {comment.location && comment.location !== "Unknown" && (
+              <span className="text-xs text-gray-500">• {comment.location}</span>
+            )}
+            {comment.edited && !comment.isdeleted && (
+              <span className="text-xs text-gray-500">(edited)</span>
+            )}
+          </div>
+
+          {comment.isdeleted ? (
+            <p className="text-sm italic text-gray-500">{comment.commentbody}</p>
+          ) : editingCommentId === comment._id ? (
+            <div className="space-y-2">
+              <Textarea
+                value={editText}
+                onChange={(e) => setEditText(e.target.value)}
+              />
+              <div className="flex gap-2 justify-end">
+                <Button
+                  onClick={() => handleUpdateComment(comment)}
+                  disabled={!editText.trim()}
+                >
+                  Save
+                </Button>
+                <Button
+                  variant="ghost"
+                  onClick={() => {
+                    setEditingCommentId(null);
+                    setEditText("");
+                  }}
+                >
+                  Cancel
+                </Button>
+              </div>
+            </div>
+          ) : (
+            <>
+              <p className="text-sm break-words">{renderBody(comment.commentbody)}</p>
+              <div className="flex items-center gap-4 mt-2 text-sm text-gray-500 flex-wrap">
+                <button
+                  className="flex items-center gap-1"
+                  onClick={() => handleReaction(comment._id, "like")}
+                >
+                  <ThumbsUp
+                    className={`w-4 h-4 ${iLiked ? "fill-black text-black" : ""}`}
+                  />
+                  {likes.length}
+                </button>
+                <button
+                  className="flex items-center gap-1"
+                  onClick={() => handleReaction(comment._id, "dislike")}
+                >
+                  <ThumbsDown
+                    className={`w-4 h-4 ${iDisliked ? "fill-black text-black" : ""}`}
+                  />
+                  {dislikes.length}
+                </button>
+                {user && (
+                  <button onClick={() => startReply(comment)}>Reply</button>
+                )}
+                {comment.userid === user?._id && (
+                  <>
+                    <button onClick={() => handleEdit(comment)}>Edit</button>
+                    <button onClick={() => handleDelete(comment._id)}>Delete</button>
+                  </>
+                )}
+              </div>
+            </>
+          )}
+
+          {/* reply box */}
+          {replyingTo === comment._id && (
+            <div className="mt-3 space-y-2">
+              <Textarea
+                value={replyText}
+                onChange={(e) => setReplyText(e.target.value)}
+                placeholder="Add a reply..."
+              />
+              <div className="flex gap-2 justify-end">
+                <Button
+                  variant="ghost"
+                  onClick={() => {
+                    setReplyingTo(null);
+                    setReplyText("");
+                  }}
+                >
+                  Cancel
+                </Button>
+                <Button
+                  onClick={() => handleSubmitReply(isReply ? (comment.parentid as string) : comment._id)}
+                  disabled={!replyText.trim() || isSubmitting}
+                >
+                  Reply
+                </Button>
+              </div>
+            </div>
+          )}
+
+          {/* replies (sirf top-level comment ke neeche) */}
+          {!isReply && repliesOf(comment._id).length > 0 && (
+            <div className="mt-4 space-y-4 border-l-2 pl-3 sm:pl-4">
+              {repliesOf(comment._id).map((r) => renderComment(r, true))}
+            </div>
+          )}
+        </div>
+      </div>
+    );
+  };
+
   return (
     <div className="space-y-6">
-      <div className="flex items-center gap-6">
+      <div className="flex items-center gap-6 flex-wrap">
         <h2 className="text-xl font-semibold">{comments.length} Comments</h2>
         <select
           value={sort}
@@ -147,7 +359,7 @@ const Comments = ({ videoId }: any) => {
           </Avatar>
           <div className="flex-1 space-y-2">
             <Textarea
-              placeholder="Add a comment..."
+              placeholder="Add a comment... (use @username to mention)"
               value={newComment}
               onChange={(e: any) => setNewComment(e.target.value)}
               className="min-h-[80px] resize-none border-0 border-b-2 rounded-none focus-visible:ring-0"
@@ -171,108 +383,36 @@ const Comments = ({ videoId }: any) => {
         </div>
       )}
 
-      <div className="space-y-4">
-        {comments.length === 0 ? (
+      {/* CAPTCHA prompt */}
+      {captcha && (
+        <div className="border rounded-lg p-4 bg-gray-50 space-y-2">
+          <p className="text-sm font-medium">
+            Verification required: you are posting too quickly.
+          </p>
+          <p className="text-sm">
+            Solve: <span className="font-semibold">{captcha.question}</span>
+          </p>
+          <div className="flex gap-2">
+            <Input
+              value={captchaAnswer}
+              onChange={(e) => setCaptchaAnswer(e.target.value)}
+              placeholder="Your answer"
+              className="max-w-[160px]"
+            />
+            <Button onClick={handleCaptchaSubmit} disabled={!captchaAnswer.trim()}>
+              Verify and post
+            </Button>
+          </div>
+        </div>
+      )}
+
+      <div className="space-y-5">
+        {topLevel.length === 0 ? (
           <p className="text-sm text-gray-500 italic">
             No comments yet. Be the first to comment!
           </p>
         ) : (
-          comments.map((comment) => {
-            const likes = comment.likes || [];
-            const dislikes = comment.dislikes || [];
-            const iLiked = !!user && likes.includes(user._id);
-            const iDisliked = !!user && dislikes.includes(user._id);
-            return (
-              <div key={comment._id} className="flex gap-4">
-                <Avatar className="w-10 h-10">
-                  <AvatarImage src={comment.userimage || ""} />
-                  <AvatarFallback>{comment.usercommented?.[0]}</AvatarFallback>
-                </Avatar>
-                <div className="flex-1">
-                  <div className="flex items-center gap-2 mb-1 flex-wrap">
-                    <span className="font-medium text-sm">
-                      {comment.usercommented}
-                    </span>
-                    <span className="text-xs text-gray-600">
-                      {formatDistanceToNow(new Date(comment.commentedon))} ago
-                    </span>
-                    {comment.location && comment.location !== "Unknown" && (
-                      <span className="text-xs text-gray-500">
-                        • {comment.location}
-                      </span>
-                    )}
-                    {comment.edited && (
-                      <span className="text-xs text-gray-500">(edited)</span>
-                    )}
-                  </div>
-
-                  {editingCommentId === comment._id ? (
-                    <div className="space-y-2">
-                      <Textarea
-                        value={editText}
-                        onChange={(e) => setEditText(e.target.value)}
-                      />
-                      <div className="flex gap-2 justify-end">
-                        <Button
-                          onClick={handleUpdateComment}
-                          disabled={!editText.trim()}
-                        >
-                          Save
-                        </Button>
-                        <Button
-                          variant="ghost"
-                          onClick={() => {
-                            setEditingCommentId(null);
-                            setEditText("");
-                          }}
-                        >
-                          Cancel
-                        </Button>
-                      </div>
-                    </div>
-                  ) : (
-                    <>
-                      <p className="text-sm">{comment.commentbody}</p>
-                      <div className="flex items-center gap-4 mt-2 text-sm text-gray-500">
-                        <button
-                          className="flex items-center gap-1"
-                          onClick={() => handleReaction(comment._id, "like")}
-                        >
-                          <ThumbsUp
-                            className={`w-4 h-4 ${
-                              iLiked ? "fill-black text-black" : ""
-                            }`}
-                          />
-                          {likes.length}
-                        </button>
-                        <button
-                          className="flex items-center gap-1"
-                          onClick={() => handleReaction(comment._id, "dislike")}
-                        >
-                          <ThumbsDown
-                            className={`w-4 h-4 ${
-                              iDisliked ? "fill-black text-black" : ""
-                            }`}
-                          />
-                          {dislikes.length}
-                        </button>
-                        {comment.userid === user?._id && (
-                          <>
-                            <button onClick={() => handleEdit(comment)}>
-                              Edit
-                            </button>
-                            <button onClick={() => handleDelete(comment._id)}>
-                              Delete
-                            </button>
-                          </>
-                        )}
-                      </div>
-                    </>
-                  )}
-                </div>
-              </div>
-            );
-          })
+          topLevel.map((c) => renderComment(c, false))
         )}
       </div>
     </div>
