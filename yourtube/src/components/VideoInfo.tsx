@@ -10,7 +10,8 @@ import {
   ThumbsUp,
 } from "lucide-react";
 import { formatDistanceToNow } from "date-fns";
-import { useUser } from "@/lib/AuthContext";
+import { toast } from "sonner";
+import { useUser, getDeviceId } from "@/lib/AuthContext";
 import axiosInstance from "@/lib/axiosinstance";
 
 const VideoInfo = ({ video }: any) => {
@@ -23,12 +24,6 @@ const VideoInfo = ({ video }: any) => {
   const { user } = useUser();
   const [isWatchLater, setIsWatchLater] = useState(false);
 
-  // const user: any = {
-  //   id: "1",
-  //   name: "John Doe",
-  //   email: "john@example.com",
-  //   image: "https://github.com/shadcn.png?height=32&width=32",
-  // };
   useEffect(() => {
     setlikes(video.Like || 0);
     setDislikes(video.Dislike || 0);
@@ -53,41 +48,41 @@ const VideoInfo = ({ video }: any) => {
     handleviews();
   }, [user]);
 
- const handleLike = async () => {
-  if (!user || likeBusy) return;
-  setLikeBusy(true);
-  try {
-    const res = await axiosInstance.post(`/like/${video._id}`, {
-      userId: user?._id,
-    });
-    setlikes(res.data.likes);
-    setDislikes(res.data.dislikes);
-    setIsLiked(res.data.liked);
-    if (res.data.liked) setIsDisliked(false);
-  } catch (error) {
-    console.log(error);
-  } finally {
-    setLikeBusy(false);
-  }
-};
+  const handleLike = async () => {
+    if (!user || likeBusy) return;
+    setLikeBusy(true);
+    try {
+      const res = await axiosInstance.post(`/like/${video._id}`, {
+        userId: user?._id,
+      });
+      setlikes(res.data.likes);
+      setDislikes(res.data.dislikes);
+      setIsLiked(res.data.liked);
+      if (res.data.liked) setIsDisliked(false);
+    } catch (error) {
+      console.log(error);
+    } finally {
+      setLikeBusy(false);
+    }
+  };
 
-const handleDislike = async () => {
-  if (!user || likeBusy) return;
-  setLikeBusy(true);
-  try {
-    const res = await axiosInstance.post(`/like/dislike/${video._id}`, {
-      userId: user?._id,
-    });
-    setlikes(res.data.likes);
-    setDislikes(res.data.dislikes);
-    setIsDisliked(res.data.disliked);
-    if (res.data.disliked) setIsLiked(false);
-  } catch (error) {
-    console.log(error);
-  } finally {
-    setLikeBusy(false);
-  }
-};
+  const handleDislike = async () => {
+    if (!user || likeBusy) return;
+    setLikeBusy(true);
+    try {
+      const res = await axiosInstance.post(`/like/dislike/${video._id}`, {
+        userId: user?._id,
+      });
+      setlikes(res.data.likes);
+      setDislikes(res.data.dislikes);
+      setIsDisliked(res.data.disliked);
+      if (res.data.disliked) setIsLiked(false);
+    } catch (error) {
+      console.log(error);
+    } finally {
+      setLikeBusy(false);
+    }
+  };
 
   const handleWatchLater = async () => {
     try {
@@ -103,13 +98,36 @@ const handleDislike = async () => {
       console.log(error);
     }
   };
- 
+
+  const handleDownload = async () => {
+    if (!user) {
+      toast.error("Please sign in to download videos");
+      return;
+    }
+    try {
+      const res = await axiosInstance.post("/download/start", {
+        userid: user._id,
+        videoid: video._id,
+        deviceid: getDeviceId(),
+      });
+      const msg = res.data.repeat
+        ? "You already downloaded this video today. It does not use your quota again."
+        : `Download started. Remaining today: ${
+            res.data.remaining >= 999 ? "Unlimited" : res.data.remaining
+          }`;
+      toast.success(msg);
+      window.location.href = `${process.env.BACKEND_URL}/download/file/${res.data.token}`;
+    } catch (e: any) {
+      toast.error(e?.response?.data?.message || "Download failed");
+    }
+  };
+
   return (
     <div className="space-y-4">
       <h1 className="text-xl font-semibold">{video.videotitle}</h1>
 
-      <div className="flex items-center justify-between">
-        <div className="flex items-center gap-4">
+      <div className="flex flex-col lg:flex-row lg:items-center lg:justify-between gap-3">
+        <div className="flex items-center gap-3 flex-wrap">
           <Avatar className="w-10 h-10">
             <AvatarFallback>{video.videochanel[0]}</AvatarFallback>
           </Avatar>
@@ -117,9 +135,9 @@ const handleDislike = async () => {
             <h3 className="font-medium">{video.videochanel}</h3>
             <p className="text-sm text-gray-600">1.2M subscribers</p>
           </div>
-          <Button className="ml-4">Subscribe</Button>
+          <Button className="ml-2">Subscribe</Button>
         </div>
-        <div className="flex items-center gap-2">
+        <div className="flex items-center gap-2 flex-wrap">
           <div className="flex items-center bg-gray-100 rounded-full">
             <Button
               variant="ghost"
@@ -128,8 +146,9 @@ const handleDislike = async () => {
               onClick={handleLike}
             >
               <ThumbsUp
-                className={`w-5 h-5 mr-2 ${isLiked ? "fill-black text-black" : ""
-                  }`}
+                className={`w-5 h-5 mr-2 ${
+                  isLiked ? "fill-black text-black" : ""
+                }`}
               />
               {likes.toLocaleString()}
             </Button>
@@ -141,8 +160,9 @@ const handleDislike = async () => {
               onClick={handleDislike}
             >
               <ThumbsDown
-                className={`w-5 h-5 mr-2 ${isDisliked ? "fill-black text-black" : ""
-                  }`}
+                className={`w-5 h-5 mr-2 ${
+                  isDisliked ? "fill-black text-black" : ""
+                }`}
               />
               {dislikes.toLocaleString()}
             </Button>
@@ -150,8 +170,9 @@ const handleDislike = async () => {
           <Button
             variant="ghost"
             size="sm"
-            className={`bg-gray-100 rounded-full ${isWatchLater ? "text-primary" : ""
-              }`}
+            className={`bg-gray-100 rounded-full ${
+              isWatchLater ? "text-primary" : ""
+            }`}
             onClick={handleWatchLater}
           >
             <Clock className="w-5 h-5 mr-2" />
@@ -169,6 +190,7 @@ const handleDislike = async () => {
             variant="ghost"
             size="sm"
             className="bg-gray-100 rounded-full"
+            onClick={handleDownload}
           >
             <Download className="w-5 h-5 mr-2" />
             Download

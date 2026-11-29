@@ -12,6 +12,8 @@ import likeroutes from "./routes/like.js";
 import watchlaterroutes from "./routes/watchlater.js";
 import historyrroutes from "./routes/history.js";
 import commentroutes from "./routes/comment.js";
+import subscriptionroutes from "./routes/subscription.js";
+import downloadroutes from "./routes/download.js";
 dotenv.config();
 const app = express();
 import path from "path";
@@ -29,6 +31,8 @@ app.use("/like", likeroutes);
 app.use("/watch", watchlaterroutes);
 app.use("/history", historyrroutes);
 app.use("/comment", commentroutes);
+app.use("/subscription", subscriptionroutes);
+app.use("/download", downloadroutes);
 const PORT = process.env.PORT || 5000;
 
 app.listen(PORT, () => {
