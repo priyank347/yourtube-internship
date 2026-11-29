@@ -68,9 +68,8 @@ const Sidebar = ({ mobileOpen, onClose, collapsed }: any) => {
     <>
       {/* desktop / tablet */}
       <aside
-        className={`${
-          collapsed ? "hidden" : "hidden md:block"
-        } w-64 shrink-0 bg-white border-r min-h-screen p-2`}
+        className={`${collapsed ? "hidden" : "hidden md:block"
+          } w-64 shrink-0 bg-white border-r min-h-screen p-2`}
       >
         {nav}
       </aside>
