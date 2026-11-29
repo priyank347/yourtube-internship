@@ -14,6 +14,8 @@ import historyrroutes from "./routes/history.js";
 import commentroutes from "./routes/comment.js";
 import subscriptionroutes from "./routes/subscription.js";
 import downloadroutes from "./routes/download.js";
+import { setupSocket } from "./socket.js";
+
 dotenv.config();
 const app = express();
 import path from "path";
@@ -35,10 +37,10 @@ app.use("/subscription", subscriptionroutes);
 app.use("/download", downloadroutes);
 const PORT = process.env.PORT || 5000;
 
-app.listen(PORT, () => {
+const server = app.listen(PORT, () => {
   console.log(`server running on port ${PORT}`);
 });
-
+setupSocket(server);
 const DBURL = process.env.DB_URL;
 mongoose
   .connect(DBURL)

@@ -80,9 +80,11 @@ const Header = () => {
       <div className="flex items-center gap-2">
         {user ? (
           <>
-            <Button variant="ghost" size="icon">
-              <VideoIcon className="w-6 h-6" />
-            </Button>
+          <Button variant="ghost" size="icon" asChild title="Video call">
+  <Link href="/call">
+    <VideoIcon className="w-6 h-6" />
+  </Link>
+</Button>
             <Button variant="ghost" size="icon">
               <Bell className="w-6 h-6" />
             </Button>
@@ -133,6 +135,9 @@ const Header = () => {
                 <DropdownMenuItem asChild>
                   <Link href="/subscription">Subscription</Link>
                 </DropdownMenuItem>
+                <DropdownMenuItem asChild>
+  <Link href="/call">Video call</Link>
+</DropdownMenuItem>
                 <DropdownMenuItem asChild>
   <Link href="/downloads">Downloads</Link>
 </DropdownMenuItem>
