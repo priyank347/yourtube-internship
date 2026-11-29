@@ -2,6 +2,7 @@ import mongoose from "mongoose";
 const loginschema = mongoose.Schema(
   {
     userid: { type: mongoose.Schema.Types.ObjectId, ref: "user", required: true },
+    deviceid: String,
     ip: String,
     browser: String,
     os: String,

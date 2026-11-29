@@ -130,6 +130,9 @@ const Header = () => {
 >
   {user.theme === "dark" ? "Switch to light theme" : "Switch to dark theme"}
 </DropdownMenuItem>
+<DropdownMenuItem asChild>
+  <Link href="/security">Account security</Link>
+</DropdownMenuItem>
                 <DropdownMenuItem onClick={logout}>Sign out</DropdownMenuItem>
               </DropdownMenuContent>
             </DropdownMenu>
