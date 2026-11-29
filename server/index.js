@@ -19,6 +19,8 @@ import { setupSocket } from "./socket.js";
 dotenv.config();
 const app = express();
 import path from "path";
+import fs from "fs";
+fs.mkdirSync("uploads", { recursive: true });
 app.use(cors());
 app.use(express.json({ limit: "30mb", extended: true }));
 app.use(express.urlencoded({ limit: "30mb", extended: true }));
