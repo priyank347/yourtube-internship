@@ -124,18 +124,18 @@ const VideoInfo = ({ video }: any) => {
 
   return (
     <div className="space-y-4">
-      <h1 className="text-xl font-semibold">{video.videotitle}</h1>
+      <h1 className="text-xl font-semibold break-words">{video.videotitle}</h1>
 
-      <div className="flex flex-col lg:flex-row lg:items-center lg:justify-between gap-3">
-        <div className="flex items-center gap-3 flex-wrap">
-          <Avatar className="w-10 h-10">
+      <div className="flex flex-col xl:flex-row xl:items-center xl:justify-between gap-3">
+        <div className="flex items-center gap-3 min-w-0">
+          <Avatar className="w-10 h-10 shrink-0">
             <AvatarFallback>{video.videochanel[0]}</AvatarFallback>
           </Avatar>
-          <div>
-            <h3 className="font-medium">{video.videochanel}</h3>
+          <div className="min-w-0">
+            <h3 className="font-medium truncate">{video.videochanel}</h3>
             <p className="text-sm text-gray-600">1.2M subscribers</p>
           </div>
-          <Button className="ml-2">Subscribe</Button>
+          <Button className="ml-2 shrink-0">Subscribe</Button>
         </div>
         <div className="flex items-center gap-2 flex-wrap">
           <div className="flex items-center bg-gray-100 rounded-full">

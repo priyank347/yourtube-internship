@@ -103,6 +103,7 @@ export default function SecurityPage() {
               </p>
               <p className="text-gray-500 break-words">
                 {format(new Date(h.createdAt), "dd MMM yyyy, HH:mm")} • {h.browser} on {h.os} ({h.device}) • IP {h.ip}
+                {h.city ? ` • ${h.city}, ${h.state}, ${h.country}` : ""}
               </p>
             </div>
           ))

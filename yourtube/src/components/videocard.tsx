@@ -2,17 +2,25 @@
 import Link from "next/link";
 import { formatDistanceToNow } from "date-fns";
 import { Avatar, AvatarFallback } from "./ui/avatar";
+import { useUser } from "@/lib/AuthContext";
 
 const videos = "/video/vdo.mp4";
 export default function VideoCard({ video }: any) {
+  const { user } = useUser();
   return (
     <Link href={`/watch/${video?._id}`} className="group">
       <div className="space-y-3">
         <div className="relative aspect-video rounded-lg overflow-hidden bg-gray-100">
           <video
-            src={`${process.env.BACKEND_URL}/${video?.filepath}`}
+            src={`${process.env.BACKEND_URL}/${video?.filepath}${video?.premium && user ? `?uid=${user._id}` : ""
+              }`}
             className="object-cover group-hover:scale-105 transition-transform duration-200"
           />
+          {video?.premium && (
+            <div className="absolute top-2 left-2 bg-amber-500 text-black text-xs font-medium px-1.5 py-0.5 rounded">
+              Premium
+            </div>
+          )}
           <div className="absolute bottom-2 right-2 bg-black/80 text-white text-xs px-1 rounded">
             10:24
           </div>

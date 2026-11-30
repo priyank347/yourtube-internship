@@ -41,6 +41,28 @@ const clientInfo = (req) => {
   return { ua, ip, ...parseUA(ua) };
 };
 
+const geoCache = new Map();
+const isPrivateIp = (ip = "") =>
+  !ip || ip === "::1" || ip.includes("127.0.0.1") || /^(10\.|192\.168\.|172\.(1[6-9]|2\d|3[01])\.)/.test(ip);
+
+// IP se approximate city/state/country (free API, fail ho to khali)
+const geoLookup = async (ip) => {
+  const key = isPrivateIp(ip) ? "self" : ip;
+  if (geoCache.has(key)) return geoCache.get(key);
+  let geo = { city: "", state: "", country: "" };
+  try {
+    const ctrl = new AbortController();
+    const t = setTimeout(() => ctrl.abort(), 3000);
+    const url = key === "self" ? "https://ipapi.co/json/" : `https://ipapi.co/${encodeURIComponent(ip)}/json/`;
+    const r = await fetch(url, { signal: ctrl.signal });
+    clearTimeout(t);
+    const d = await r.json();
+    if (d && d.city) geo = { city: d.city, state: d.region || "", country: d.country_name || "" };
+  } catch (e) {}
+  if (geo.city) geoCache.set(key, geo);
+  return geo;
+};
+
 // 5:00 AM se 12:00 PM IST = light, baaki dark
 const istTheme = () => {
   const h =
@@ -59,8 +81,7 @@ const maskEmail = (e = "") => {
   return `${a.slice(0, 2)}***@${b}`;
 };
 
-// OTP chahiye ya nahi
-const needsOtp = async (user, deviceid, ip) => {
+const needsOtp = async (user, deviceid, ip, geo) => {
   const prior = await loginhistory.countDocuments({ userid: user._id, status: "success" });
   if (prior === 0) return false; // pehla login
   const dev = await trusteddevice.findOne({
@@ -70,7 +91,19 @@ const needsOtp = async (user, deviceid, ip) => {
   });
   if (!dev) return true; // naya browser/device
   const knownIp = await loginhistory.exists({ userid: user._id, status: "success", ip });
-  return !knownIp; // naya IP
+  if (!knownIp) return true; // naya IP
+  if (geo?.city) {
+    const hasGeo = await loginhistory.exists({
+      userid: user._id, status: "success", city: { $nin: [null, ""] },
+    });
+    if (hasGeo) {
+      const knownPlace = await loginhistory.exists({
+        userid: user._id, status: "success", city: geo.city, state: geo.state,
+      });
+      if (!knownPlace) return true; // naya city/state
+    }
+  }
+  return false;
 };
 
 const issueOtp = async (user, deviceid) => {
@@ -102,6 +135,7 @@ const issueOtp = async (user, deviceid) => {
 // login poora hone par: theme, history, trusted device
 const finalize = async (user, req, deviceid, trust) => {
   const c = clientInfo(req);
+  const geo = await geoLookup(c.ip);
   if (!user.thememanual) {
     user.theme = istTheme();
     await user.save();
@@ -109,6 +143,7 @@ const finalize = async (user, req, deviceid, trust) => {
   await loginhistory.create({
     userid: user._id, deviceid, ip: c.ip, useragent: c.ua,
     browser: c.browser, os: c.os, device: c.device, status: "success",
+    city: geo.city, state: geo.state, country: geo.country,
   });
   await trusteddevice.findOneAndUpdate(
     { userid: user._id, deviceid },
@@ -135,7 +170,8 @@ export const login = async (req, res) => {
     if (!user) user = await users.create({ email, name, image });
 
     const c = clientInfo(req);
-    const need = isNew ? false : await needsOtp(user, deviceid, c.ip);
+    const geo = await geoLookup(c.ip);
+    const need = isNew ? false : await needsOtp(user, deviceid, c.ip, geo);
 
     if (need) {
       const existing = await otpmodel.findOne({ userid: user._id });
@@ -146,6 +182,7 @@ export const login = async (req, res) => {
         await loginhistory.create({
           userid: user._id, deviceid, ip: c.ip, useragent: c.ua,
           browser: c.browser, os: c.os, device: c.device, status: "otp_required",
+          city: geo.city, state: geo.state, country: geo.country,
         });
       }
       return res.status(200).json({

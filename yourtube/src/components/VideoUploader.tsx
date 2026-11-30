@@ -8,6 +8,7 @@ import { Progress } from "./ui/progress";
 import axiosInstance from "@/lib/axiosinstance";
 
 const VideoUploader = ({ channelId, channelName }: any) => {
+  const [isPremium, setIsPremium] = useState(false);
   const [isUploading, setIsUploading] = useState(false);
   const [uploadProgress, setUploadProgress] = useState(0);
   const [videoFile, setVideoFile] = useState<File | null>(null);
@@ -36,6 +37,7 @@ const VideoUploader = ({ channelId, channelName }: any) => {
   const resetForm = () => {
     setVideoFile(null);
     setVideoTitle("");
+    setIsPremium(false);
     setIsUploading(false);
     setUploadProgress(0);
     setUploadComplete(false);
@@ -58,14 +60,15 @@ const VideoUploader = ({ channelId, channelName }: any) => {
     formdata.append("videotitle", videoTitle);
     formdata.append("videochanel", channelName);
     formdata.append("uploader", channelId);
+    formdata.append("premium", String(isPremium));
     console.log(formdata)
     try {
       setIsUploading(true);
       setUploadProgress(0);
       const res = await axiosInstance.post("/video/upload", formdata, {
-         headers: {
-    "Content-Type": "multipart/form-data", // ✅ MUST for FormData
-  },
+        headers: {
+          "Content-Type": "multipart/form-data", // ✅ MUST for FormData
+        },
         onUploadProgress: (progresEvent: any) => {
           const progress = Math.round(
             (progresEvent.loaded * 100) / progresEvent.total
@@ -146,7 +149,17 @@ const VideoUploader = ({ channelId, channelName }: any) => {
                   className="mt-1"
                 />
               </div>
+              <label className="flex items-center gap-2 text-sm">
+                <input
+                  type="checkbox"
+                  checked={isPremium}
+                  onChange={(e) => setIsPremium(e.target.checked)}
+                  disabled={isUploading}
+                />
+                Premium video (Bronze, Silver and Gold only)
+              </label>
             </div>
+
 
             {isUploading && (
               <div className="space-y-2">

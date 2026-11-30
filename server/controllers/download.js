@@ -28,9 +28,24 @@ const planOf = async (userid) => {
 };
 
 const quotaOf = async (userid, plan) => {
-  const limit = PLANS[plan].downloadsPerDay;
-  const used = await download.countDocuments({ userid, day: istDay(), counted: true });
-  return { limit, used, remaining: Math.max(0, limit - used) };
+  const p = PLANS[plan];
+  const today = istDay();
+  const used = await download.countDocuments({ userid, day: today, counted: true });
+  const monthUsed = await download.countDocuments({
+    userid,
+    day: { $regex: `^${today.slice(0, 7)}` },
+    counted: true,
+  });
+  const dayLeft = Math.max(0, p.downloadsPerDay - used);
+  const monthLeft = Math.max(0, p.downloadsPerMonth - monthUsed);
+  return {
+    limit: p.downloadsPerDay,
+    used,
+    remaining: Math.min(dayLeft, monthLeft),
+    monthLimit: p.downloadsPerMonth,
+    monthUsed,
+    monthRemaining: monthLeft,
+  };
 };
 
 const nextReset = () => {
@@ -62,6 +77,9 @@ export const startdownload = async (req, res) => {
     const size = fs.statSync(file).size;
 
     const plan = await planOf(userid);
+    if (v.premium && plan === "free") {
+      return res.status(403).json({ message: "This is a premium video. Upgrade your plan to download it." });
+    }
     const today = istDay();
     const token = crypto.randomBytes(24).toString("hex");
     const tokenExpires = new Date(Date.now() + 2 * 60 * 1000);
@@ -83,8 +101,11 @@ export const startdownload = async (req, res) => {
 
     const q = await quotaOf(userid, plan);
     if (!already && q.remaining <= 0) {
+      const monthOver = q.monthRemaining <= 0;
       return res.status(403).json({
-        message: plan === "free"
+        message: monthOver
+          ? `You have used all ${q.monthLimit} downloads for this month. The quota resets on the 1st.`
+          : plan === "free"
           ? "Free plan allows 1 download per day. Upgrade your plan for more downloads."
           : `You have used all ${q.limit} downloads for today. The quota resets at midnight IST.`,
         plan, ...q, resetsAt: nextReset(),

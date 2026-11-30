@@ -20,7 +20,7 @@ export default function DownloadsPage() {
 
   useEffect(() => {
     if (!user) return;
-    axiosInstance.get(`/download/me/${user._id}`).then((r) => setData(r.data)).catch(() => {});
+    axiosInstance.get(`/download/me/${user._id}`).then((r) => setData(r.data)).catch(() => { });
   }, [user]);
 
   if (!user) return <main className="flex-1 p-6">Please sign in to see your downloads.</main>;
@@ -36,6 +36,12 @@ export default function DownloadsPage() {
           Remaining today:{" "}
           <span className="font-medium">
             {data.limit >= 999 ? "Unlimited" : `${data.remaining} of ${data.limit}`}
+          </span>
+        </p>
+        <p>
+          Remaining this month:{" "}
+          <span className="font-medium">
+            {data.monthLimit >= 9999 ? "Unlimited" : `${data.monthRemaining} of ${data.monthLimit}`}
           </span>
         </p>
         <p className="text-gray-500">

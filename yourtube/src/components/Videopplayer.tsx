@@ -34,7 +34,9 @@ export default function VideoPlayer({
   nextVideo,
   theater,
   onTheaterChange,
+  uid,
 }: any) {
+
   const router = useRouter();
   const wrapRef = useRef<HTMLDivElement>(null);
   const vref = useRef<HTMLVideoElement>(null);
@@ -58,7 +60,9 @@ export default function VideoPlayer({
   const [countdown, setCountdown] = useState<number | null>(null);
   const [completed, setCompleted] = useState(false);
 
-  const src = `${process.env.BACKEND_URL}/${video?.filepath}`;
+ const src = `${process.env.BACKEND_URL}/${video?.filepath}${
+  video?.premium && uid ? `?uid=${uid}` : ""
+}`;
   const storeKey = `yt-progress-${video?._id}`;
 
   // ---------- helpers ----------
