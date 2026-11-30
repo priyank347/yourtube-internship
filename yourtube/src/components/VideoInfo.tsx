@@ -131,10 +131,10 @@ const VideoInfo = ({ video }: any) => {
           <Avatar className="w-10 h-10 shrink-0">
             <AvatarFallback>{video.videochanel[0]}</AvatarFallback>
           </Avatar>
-          <div className="min-w-0">
-            <h3 className="font-medium truncate">{video.videochanel}</h3>
-            <p className="text-sm text-gray-600">1.2M subscribers</p>
-          </div>
+        <div className="min-w-0">
+  <h3 className="font-medium truncate">{video.videochanel}</h3>
+  <p className="text-sm text-gray-600 whitespace-nowrap">1.2M subscribers</p>
+</div>
           <Button className="ml-2 shrink-0">Subscribe</Button>
         </div>
         <div className="flex items-center gap-2 flex-wrap">
@@ -175,8 +175,8 @@ const VideoInfo = ({ video }: any) => {
             }`}
             onClick={handleWatchLater}
           >
-            <Clock className="w-5 h-5 mr-2" />
-            {isWatchLater ? "Saved" : "Watch Later"}
+           <Clock className="w-5 h-5 2xl:mr-2" />
+           <span className="hidden 2xl:inline">{isWatchLater ? "Saved" : "Watch Later"}</span>
           </Button>
           <Button
             variant="ghost"
