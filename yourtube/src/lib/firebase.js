@@ -1,21 +1,21 @@
 // Import the functions you need from the SDKs you need
 import { initializeApp } from "firebase/app";
-import { getAuth, GoogleAuthProvider } from "firebase/auth";
+import { getAnalytics } from "firebase/analytics";
 // TODO: Add SDKs for Firebase products that you want to use
 // https://firebase.google.com/docs/web/setup#available-libraries
 
 // Your web app's Firebase configuration
+// For Firebase JS SDK v7.20.0 and later, measurementId is optional
 const firebaseConfig = {
-  apiKey: "AIzaSyCyxbdclt2ocA5zgE-MDy1ndYIFqVMAr30",
-  authDomain: "yourtube-8cda9.firebaseapp.com",
-  projectId: "yourtube-8cda9",
-  storageBucket: "yourtube-8cda9.firebasestorage.app",
-  messagingSenderId: "921641878423",
-  appId: "1:921641878423:web:0d65801eebaf2b25f03ad2",
+  apiKey: "AIzaSyB6-0P7Y0nLSWJ-rbLdMVw0eyJrPxzuw_E",
+  authDomain: "yourtube-8cda9-1d64f.firebaseapp.com",
+  projectId: "yourtube-8cda9-1d64f",
+  storageBucket: "yourtube-8cda9-1d64f.firebasestorage.app",
+  messagingSenderId: "535845232426",
+  appId: "1:535845232426:web:2055c71a9b5ab7f4a8c853",
+  measurementId: "G-YSJ0RM9Y8R"
 };
 
 // Initialize Firebase
 const app = initializeApp(firebaseConfig);
-const auth = getAuth(app);
-const provider = new GoogleAuthProvider();
-export { auth, provider };
+const analytics = getAnalytics(app);
