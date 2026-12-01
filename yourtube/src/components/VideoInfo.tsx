@@ -23,12 +23,20 @@ const VideoInfo = ({ video }: any) => {
   const [showFullDescription, setShowFullDescription] = useState(false);
   const { user } = useUser();
   const [isWatchLater, setIsWatchLater] = useState(false);
+  const [subscribed, setSubscribed] = useState(false);
 
   useEffect(() => {
     setlikes(video.Like || 0);
     setDislikes(video.Dislike || 0);
     setIsLiked(false);
     setIsDisliked(false);
+  }, [video]);
+
+  useEffect(() => {
+    try {
+      const list = JSON.parse(localStorage.getItem("yt-subs") || "[]");
+      setSubscribed(list.includes(video.uploader || video.videochanel));
+    } catch { }
   }, [video]);
 
   useEffect(() => {
@@ -84,6 +92,33 @@ const VideoInfo = ({ video }: any) => {
     }
   };
 
+  const handleSubscribe = () => {
+    if (!user) {
+      toast.error("Please sign in to subscribe");
+      return;
+    }
+    const key = video.uploader || video.videochanel;
+    try {
+      const list: string[] = JSON.parse(localStorage.getItem("yt-subs") || "[]");
+      const next = list.includes(key) ? list.filter((x) => x !== key) : [...list, key];
+      localStorage.setItem("yt-subs", JSON.stringify(next));
+      setSubscribed(next.includes(key));
+      toast.success(next.includes(key) ? "Subscribed" : "Unsubscribed");
+    } catch { }
+  };
+
+  const handleShare = async () => {
+    const url = window.location.href;
+    try {
+      if (navigator.share) {
+        await navigator.share({ title: video.videotitle, url });
+      } else {
+        await navigator.clipboard.writeText(url);
+        toast.success("Video link copied");
+      }
+    } catch { }
+  };
+
   const handleWatchLater = async () => {
     try {
       const res = await axiosInstance.post(`/watch/${video._id}`, {
@@ -112,9 +147,8 @@ const VideoInfo = ({ video }: any) => {
       });
       const msg = res.data.repeat
         ? "You already downloaded this video today. It does not use your quota again."
-        : `Download started. Remaining today: ${
-            res.data.remaining >= 999 ? "Unlimited" : res.data.remaining
-          }`;
+        : `Download started. Remaining today: ${res.data.remaining >= 999 ? "Unlimited" : res.data.remaining
+        }`;
       toast.success(msg);
       window.location.href = `${process.env.BACKEND_URL}/download/file/${res.data.token}`;
     } catch (e: any) {
@@ -131,11 +165,17 @@ const VideoInfo = ({ video }: any) => {
           <Avatar className="w-10 h-10 shrink-0">
             <AvatarFallback>{video.videochanel[0]}</AvatarFallback>
           </Avatar>
-        <div className="min-w-0">
-  <h3 className="font-medium truncate">{video.videochanel}</h3>
-  <p className="text-sm text-gray-600 whitespace-nowrap">1.2M subscribers</p>
-</div>
-          <Button className="ml-2 shrink-0">Subscribe</Button>
+          <div className="min-w-0">
+            <h3 className="font-medium truncate">{video.videochanel}</h3>
+            <p className="text-sm text-gray-600 whitespace-nowrap">1.2M subscribers</p>
+          </div>
+          <Button
+            className="ml-2 shrink-0"
+            variant={subscribed ? "secondary" : "default"}
+            onClick={handleSubscribe}
+          >
+            {subscribed ? "Subscribed" : "Subscribe"}
+          </Button>
         </div>
         <div className="flex items-center gap-2 flex-wrap">
           <div className="flex items-center bg-gray-100 rounded-full">
@@ -146,9 +186,8 @@ const VideoInfo = ({ video }: any) => {
               onClick={handleLike}
             >
               <ThumbsUp
-                className={`w-5 h-5 mr-2 ${
-                  isLiked ? "fill-black text-black" : ""
-                }`}
+                className={`w-5 h-5 mr-2 ${isLiked ? "fill-black text-black" : ""
+                  }`}
               />
               {likes.toLocaleString()}
             </Button>
@@ -160,9 +199,8 @@ const VideoInfo = ({ video }: any) => {
               onClick={handleDislike}
             >
               <ThumbsDown
-                className={`w-5 h-5 mr-2 ${
-                  isDisliked ? "fill-black text-black" : ""
-                }`}
+                className={`w-5 h-5 mr-2 ${isDisliked ? "fill-black text-black" : ""
+                  }`}
               />
               {dislikes.toLocaleString()}
             </Button>
@@ -170,18 +208,18 @@ const VideoInfo = ({ video }: any) => {
           <Button
             variant="ghost"
             size="sm"
-            className={`bg-gray-100 rounded-full ${
-              isWatchLater ? "text-primary" : ""
-            }`}
+            className={`bg-gray-100 rounded-full ${isWatchLater ? "text-primary" : ""
+              }`}
             onClick={handleWatchLater}
           >
-           <Clock className="w-5 h-5 2xl:mr-2" />
-           <span className="hidden 2xl:inline">{isWatchLater ? "Saved" : "Watch Later"}</span>
+            <Clock className="w-5 h-5 2xl:mr-2" />
+            <span className="hidden 2xl:inline">{isWatchLater ? "Saved" : "Watch Later"}</span>
           </Button>
           <Button
             variant="ghost"
             size="sm"
             className="bg-gray-100 rounded-full"
+            onClick={handleShare}
           >
             <Share className="w-5 h-5 mr-2" />
             Share
