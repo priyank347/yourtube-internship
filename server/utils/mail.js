@@ -15,7 +15,7 @@ export const sendMail = async ({ to, subject, text }) => {
         textContent: text,
       }),
     });
-    if (!r.ok) throw new Error("Brevo error " + r.status);
+    if (!r.ok) throw new Error("Brevo error " + r.status + " " + (await r.text()));
     return;
   }
   const mailer = nodemailer.createTransport({
