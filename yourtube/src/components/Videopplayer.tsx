@@ -61,16 +61,15 @@ export default function VideoPlayer({
   const [completed, setCompleted] = useState(false);
 
   const filePath = String(video?.filepath || "").replace(/\\/g, "/");
-  const src = `${process.env.BACKEND_URL}/${filePath}${
-    video?.premium && uid ? `?uid=${uid}` : ""
-  }`;
+  const src = `${process.env.BACKEND_URL}/${filePath}${video?.premium && uid ? `?uid=${uid}` : ""
+    }`;
   const storeKey = `yt-progress-${video?._id}`;
 
   // ---------- helpers ----------
   const toggle = useCallback(() => {
     const v = vref.current;
     if (!v) return;
-    if (v.paused) v.play().catch(() => {});
+    if (v.paused) v.play().catch(() => { });
     else v.pause();
   }, []);
 
@@ -111,7 +110,7 @@ export default function VideoPlayer({
       } else if ((document as any).pictureInPictureEnabled) {
         await v.requestPictureInPicture();
       }
-    } catch {}
+    } catch { }
   }, []);
 
   const toggleSubs = useCallback(() => {
@@ -224,7 +223,7 @@ export default function VideoPlayer({
             done: v.currentTime / v.duration >= COMPLETE_PERCENT / 100,
           })
         );
-      } catch {}
+      } catch { }
     }, 5000);
     return () => clearInterval(id);
   }, [storeKey]);
@@ -253,7 +252,7 @@ export default function VideoPlayer({
       if (saved?.t && saved.t > 3 && saved.t < v.duration - 5) {
         v.currentTime = saved.t;
       }
-    } catch {}
+    } catch { }
     setWaiting(false);
   };
 
@@ -282,7 +281,7 @@ export default function VideoPlayer({
     setShowControls(true);
     try {
       localStorage.setItem(storeKey, JSON.stringify({ t: 0, done: true }));
-    } catch {}
+    } catch { }
     setCompleted(true);
     if (nextVideo) setCountdown(5);
   };
@@ -301,9 +300,8 @@ export default function VideoPlayer({
   return (
     <div
       ref={wrapRef}
-      className={`relative bg-black rounded-lg overflow-hidden select-none ${
-        fullscreen ? "w-screen h-screen rounded-none" : "aspect-video w-full"
-      }`}
+      className={`relative bg-black rounded-lg overflow-hidden select-none ${fullscreen ? "w-screen h-screen rounded-none" : "aspect-video w-full"
+        }`}
       onMouseMove={wake}
       onTouchStart={wake}
       onMouseLeave={() => playing && setShowControls(false)}
@@ -379,9 +377,8 @@ export default function VideoPlayer({
 
       {/* controls */}
       <div
-        className={`absolute inset-x-0 bottom-0 bg-gradient-to-t from-black/80 to-transparent pt-8 px-2 sm:px-3 pb-2 transition-opacity duration-300 ${
-          showControls || !playing ? "opacity-100" : "opacity-0 pointer-events-none"
-        }`}
+        className={`absolute inset-x-0 bottom-0 bg-gradient-to-t from-black/80 to-transparent pt-8 px-2 sm:px-3 pb-2 transition-opacity duration-300 ${showControls || !playing ? "opacity-100" : "opacity-0 pointer-events-none"
+          }`}
       >
         {/* progress */}
         <div
@@ -470,9 +467,8 @@ export default function VideoPlayer({
                   <button
                     key={s}
                     onClick={() => changeSpeed(s)}
-                    className={`block w-full text-left px-3 py-1 rounded hover:bg-white/20 ${
-                      s === speed ? "font-bold" : ""
-                    }`}
+                    className={`block w-full text-left px-3 py-1 rounded hover:bg-white/20 ${s === speed ? "font-bold" : ""
+                      }`}
                   >
                     {s}x
                   </button>

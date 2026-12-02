@@ -16,6 +16,7 @@ export const fmtDuration = (s: number) => {
 
 export default function VideoCard({ video }: any) {
   const [duration, setDuration] = useState(0);
+  const [failed, setFailed] = useState(false);
   const path = String(video?.filepath || "").replace(/\\/g, "/");
   const src = `${process.env.BACKEND_URL}/${path}#t=0.5`;
 
@@ -23,14 +24,21 @@ export default function VideoCard({ video }: any) {
     <Link href={`/watch/${video?._id}`} className="group">
       <div className="space-y-3">
         <div className="relative aspect-video rounded-lg overflow-hidden bg-gray-100">
-          <video
-            src={src}
-            preload="metadata"
-            muted
-            playsInline
-            onLoadedMetadata={(e) => setDuration(e.currentTarget.duration)}
-            className="w-full h-full object-cover group-hover:scale-105 transition-transform duration-200"
-          />
+          {!failed ? (
+            <video
+              src={src}
+              preload="metadata"
+              muted
+              playsInline
+              onLoadedMetadata={(e) => setDuration(e.currentTarget.duration)}
+              onError={() => setFailed(true)}
+              className="w-full h-full object-cover group-hover:scale-105 transition-transform duration-200"
+            />
+          ) : (
+            <div className="w-full h-full flex items-center justify-center text-gray-400 text-sm">
+              Preview unavailable
+            </div>
+          )}
           {duration > 0 && (
             <div className="absolute bottom-2 right-2 bg-black/80 text-white text-xs px-1 rounded">
               {fmtDuration(duration)}
