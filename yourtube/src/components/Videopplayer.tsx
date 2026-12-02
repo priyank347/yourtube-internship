@@ -60,9 +60,10 @@ export default function VideoPlayer({
   const [countdown, setCountdown] = useState<number | null>(null);
   const [completed, setCompleted] = useState(false);
 
- const src = `${process.env.BACKEND_URL}/${video?.filepath}${
-  video?.premium && uid ? `?uid=${uid}` : ""
-}`;
+  const filePath = String(video?.filepath || "").replace(/\\/g, "/");
+  const src = `${process.env.BACKEND_URL}/${filePath}${
+    video?.premium && uid ? `?uid=${uid}` : ""
+  }`;
   const storeKey = `yt-progress-${video?._id}`;
 
   // ---------- helpers ----------

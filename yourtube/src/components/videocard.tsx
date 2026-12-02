@@ -1,29 +1,41 @@
-"use clinet";
+"use client";
+import { useState } from "react";
 import Link from "next/link";
 import { formatDistanceToNow } from "date-fns";
 import { Avatar, AvatarFallback } from "./ui/avatar";
-import { useUser } from "@/lib/AuthContext";
 
-const videos = "/video/vdo.mp4";
+export const fmtDuration = (s: number) => {
+  if (!isFinite(s) || s <= 0) return "";
+  const h = Math.floor(s / 3600);
+  const m = Math.floor((s % 3600) / 60);
+  const sec = Math.floor(s % 60);
+  return h > 0
+    ? `${h}:${String(m).padStart(2, "0")}:${String(sec).padStart(2, "0")}`
+    : `${m}:${String(sec).padStart(2, "0")}`;
+};
+
 export default function VideoCard({ video }: any) {
-  const { user } = useUser();
+  const [duration, setDuration] = useState(0);
+  const path = String(video?.filepath || "").replace(/\\/g, "/");
+  const src = `${process.env.BACKEND_URL}/${path}#t=0.5`;
+
   return (
     <Link href={`/watch/${video?._id}`} className="group">
       <div className="space-y-3">
         <div className="relative aspect-video rounded-lg overflow-hidden bg-gray-100">
           <video
-            src={`${process.env.BACKEND_URL}/${video?.filepath}${video?.premium && user ? `?uid=${user._id}` : ""
-              }`}
-            className="object-cover group-hover:scale-105 transition-transform duration-200"
+            src={src}
+            preload="metadata"
+            muted
+            playsInline
+            onLoadedMetadata={(e) => setDuration(e.currentTarget.duration)}
+            className="w-full h-full object-cover group-hover:scale-105 transition-transform duration-200"
           />
-          {video?.premium && (
-            <div className="absolute top-2 left-2 bg-amber-500 text-black text-xs font-medium px-1.5 py-0.5 rounded">
-              Premium
+          {duration > 0 && (
+            <div className="absolute bottom-2 right-2 bg-black/80 text-white text-xs px-1 rounded">
+              {fmtDuration(duration)}
             </div>
           )}
-          <div className="absolute bottom-2 right-2 bg-black/80 text-white text-xs px-1 rounded">
-            10:24
-          </div>
         </div>
         <div className="flex gap-3">
           <Avatar className="w-9 h-9 flex-shrink-0">
