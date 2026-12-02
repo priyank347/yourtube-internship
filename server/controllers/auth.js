@@ -1,6 +1,6 @@
 import mongoose from "mongoose";
 import crypto from "crypto";
-import nodemailer from "nodemailer";
+import { sendMail } from "../utils/mail.js";
 import users from "../Modals/Auth.js";
 import loginhistory from "../Modals/loginhistory.js";
 import otpmodel from "../Modals/otp.js";
@@ -115,13 +115,8 @@ const issueOtp = async (user, deviceid) => {
     hash: sha(code),
     expiresAt: new Date(Date.now() + OTP_MINUTES * 60 * 1000),
   });
-  try {
-    const mailer = nodemailer.createTransport({
-      service: "gmail",
-      auth: { user: process.env.MAIL_USER, pass: process.env.MAIL_PASS },
-    });
-    await mailer.sendMail({
-      from: `"YourTube" <${process.env.MAIL_USER}>`,
+   try {
+    await sendMail({
       to: user.email,
       subject: "Your YourTube verification code",
       text: `Your verification code is ${code}. It is valid for ${OTP_MINUTES} minutes. If this was not you, please ignore this email.`,

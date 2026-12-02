@@ -1,6 +1,6 @@
 import mongoose from "mongoose";
 import crypto from "crypto";
-import nodemailer from "nodemailer";
+import { sendMail } from "../utils/mail.js";
 import Razorpay from "razorpay";
 import subscription from "../Modals/subscription.js";
 import payment from "../Modals/payment.js";
@@ -34,7 +34,7 @@ setInterval(async () => {
       { plan: { $ne: "free" }, expiryDate: { $lt: new Date() } },
       { $set: { plan: "free", status: "expired", autorenew: false } }
     );
-  } catch (e) {}
+  } catch (e) { }
 }, 10 * 60 * 1000);
 
 export const getplans = (req, res) => res.status(200).json({ plans: PLANS, periods: PERIODS });
@@ -97,17 +97,13 @@ export const createorder = async (req, res) => {
 };
 
 const sendInvoice = async (user, rec) => {
-  const mailer = nodemailer.createTransport({
-    service: "gmail",
-    auth: { user: process.env.MAIL_USER, pass: process.env.MAIL_PASS },
-  });
+
   const d = (x) => new Date(x).toLocaleDateString("en-IN", { timeZone: "Asia/Kolkata" });
   await mailer.sendMail({
-    from: `"YourTube" <${process.env.MAIL_USER}>`,
     to: user.email,
     subject: `Payment receipt and invoice ${rec.invoice}`,
     text:
-`Hi ${user.name || ""},
+      `Hi ${user.name || ""},
 
 Thank you for subscribing to YourTube ${PLANS[rec.plan].name}.
 
