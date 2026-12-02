@@ -34,15 +34,14 @@ const Sidebar = ({ mobileOpen, onClose, collapsed }: any) => {
   const nav = (
     <nav className="space-y-1">
       {item("/", Home, "Home")}
-      {item("/explore", Compass, "Explore")}
-      {item("/subscriptions", PlaySquare, "Subscriptions")}
+     {item("/", Compass, "Explore")}
+{item("/subscription", PlaySquare, "Subscriptions")}
       {user && (
         <div className="border-t pt-2 mt-2 space-y-1">
           {item("/history", History, "History")}
           {item("/liked", ThumbsUp, "Liked videos")}
           {item("/watch-later", Clock, "Watch later")}
           {item("/downloads", Download, "Downloads")}
-          {item("/subscription", CreditCard, "Subscription")}
           {item("/call", Video, "Video call")}
           {item("/security", ShieldCheck, "Account security")}
           {user?.channelname ? (
