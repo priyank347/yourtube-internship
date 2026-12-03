@@ -1,19 +1,23 @@
 # YourTube Frontend
 
-Next.js frontend for the YourTube clone. See the [main README](../README.md) for
-features, setup, testing and admin instructions.
+Next.js (Pages Router) frontend. See the [main README](../README.md) for features, backend setup, testing and admin instructions.
+
+Live: https://yourtube-internship.vercel.app
 
 ## Run locally
 
 Create `.env.local`:
 
-```
-BACKEND_URL=http://localhost:5000
-```
+    BACKEND_URL=http://localhost:5000
 
-```bash
-npm install
-npm run dev
-```
+Then:
+
+    npm install
+    npm run dev
 
 Open http://localhost:3000
+
+## Main pages
+
+- `/` home, `/watch/[id]` player and comments
+- `/subscription`, `/downloads`, `/security`, `/call`, `/admin`
